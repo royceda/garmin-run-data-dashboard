@@ -104,6 +104,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Pull image for Trivy scan
+        run: docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
       - name: Trivy vulnerability scan
         uses: aquasecurity/trivy-action@master
         with:
