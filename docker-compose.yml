@@ -1,28 +1,27 @@
 version: '3.8'
 
 services:
-  # Backend API server
-  api:
+  # Production: Combined Nginx + API
+  app:
     build: .
     ports:
+      - "80:80"
       - "8787:8787"
     environment:
       - GARMIN_PERSONAL_API_KEY=${GARMIN_PERSONAL_API_KEY}
       - GARMIN_API_BASE_URL=https://apis.garmin.com
-      - GARMIN_DAYS=365
+      - GARMIN_DAYS=1095
+      - GARMIN_MAX_ACTIVITIES=1000
+      - NODE_ENV=production
     volumes:
-      - /Users/da/Documents/garmin/garmin_activities.db:/app/garmin_activities.db:ro
+      - garmin_db:/app/garmin_activities.db
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8787/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 
-  # Frontend Vite app
-  web:
-    build: .
-    ports:
-      - "5173:5173"
-    environment:
-      - VITE_API_URL=http://localhost:8787
-    depends_on:
-      - api
-    volumes:
-      - /app/node_modules
-    restart: unless-stopped
+volumes:
+  garmin_db:
