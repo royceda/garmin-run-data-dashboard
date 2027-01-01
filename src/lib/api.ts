@@ -115,3 +115,15 @@ export async function fetchActivityDetail(activityId: string): Promise<Activity>
   }
   return sanitizeActivity(payload.activity);
 }
+
+export async function fetchUserProfile(): Promise<{ displayName: string; firstName?: string; lastName?: string } | null> {
+  try {
+    const payload = await fetchJson<{ source?: string; profile?: { displayName: string; firstName?: string; lastName?: string } }>('/api/profile', 10000);
+    if (payload && payload.profile && payload.profile.displayName) {
+      return payload.profile;
+    }
+  } catch {
+    // Ignore errors, return null
+  }
+  return null;
+}

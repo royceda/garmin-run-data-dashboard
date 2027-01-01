@@ -1711,6 +1711,34 @@ export async function fetchPersonalActivityDetail(config, activityId, { fetchImp
   return { detailPayload, fitData };
 }
 
+/** Fetch user profile from Garmin Personal API. */
+export async function fetchPersonalUserProfile(config, { fetchImpl = fetch, retryDelay = sleep } = {}) {
+  // Try common user profile endpoints
+  const endpoints = [
+    '/userprofile-service/userprofile',
+    '/userprofile-service/userProfile',
+    '/userprofile/userprofile',
+  ];
+
+  for (const endpoint of endpoints) {
+    try {
+      const profile = await personalGet(config, endpoint, {}, { fetchImpl, retryDelay, maxRetries: 1 });
+      if (profile && typeof profile === 'object') {
+        return {
+          displayName: profile.displayName || profile.display_name || profile.name || profile.userName || profile.username,
+          firstName: profile.firstName || profile.first_name,
+          lastName: profile.lastName || profile.last_name,
+          fullName: profile.fullName || profile.full_name,
+        };
+      }
+    } catch (error) {
+      // Try next endpoint
+      continue;
+    }
+  }
+  return null;
+}
+
 /** Fetch raw activity summaries from Personal API (without normalization). */
 export async function fetchPersonalSummaries(config, { now = new Date(), fetchImpl = fetch, retryDelay } = {}) {
   const nowMs = now.getTime();

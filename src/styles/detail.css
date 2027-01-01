@@ -355,6 +355,56 @@
   position: relative;
 }
 
+/* ── Skeleton loader ─────────────────────────────────────────── */
+
+.detail-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+}
+
+.skeleton-loader {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.skeleton-loader::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.08),
+    transparent
+  );
+  animation: skeleton-shimmer 1.5s infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+.skeleton-loader::after {
+  content: 'Chargement des détails…';
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 1;
+}
+
 /* ── Notes & effort ────────────────────────────────────────── */
 
 .detail-notes__quote {

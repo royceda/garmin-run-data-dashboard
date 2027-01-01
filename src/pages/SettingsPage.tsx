@@ -36,6 +36,7 @@ import { usePageTitle } from '../lib/usePageTitle';
 import { summarizeWeek } from '../lib/stats';
 import { GoalRing } from '../components/GoalRing';
 import { LangSwitcher } from '../components/LangSwitcher';
+import { fetchUserProfile } from '../lib/api';
 import { useI18n } from '../i18n';
 
 const REASON_KEYS: Record<DataModeReason, string> = {
@@ -286,8 +287,9 @@ function GoalEditor() {
 
 function ProfileEditor() {
   const { t } = useI18n();
-  const { runnerName, setRunnerName, notify } = useApp();
+  const { runnerName, setRunnerName, notify, source, apiReachable, apiStatus } = useApp();
   const [draft, setDraft] = useState(runnerName);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     setDraft(runnerName);
@@ -302,6 +304,28 @@ function ProfileEditor() {
     setRunnerName(trimmed);
     notify(t('Bonjour {name} ! Votre prénom est enregistré.', { name: trimmed.split(/\s+/)[0] }), 'success');
   };
+
+  const handleSyncFromGarmin = async () => {
+    if (!source || !apiReachable || syncing) return;
+    setSyncing(true);
+    try {
+      const profile = await fetchUserProfile();
+      if (profile?.displayName) {
+        const firstName = profile.firstName || profile.displayName.split(/\s+/)[0];
+        setDraft(firstName);
+        setRunnerName(firstName);
+        notify(t('Prénom synchronisé depuis Garmin : {name}', { name: firstName }), 'success');
+      } else {
+        notify(t('Impossible de récupérer le profil depuis Garmin.'), 'warning');
+      }
+    } catch {
+      notify(t('Échec de la synchronisation du profil.'), 'warning');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const canSync = source && apiReachable && !syncing;
 
   return (
     <form className="settings-card card" onSubmit={handleSubmit}>
@@ -334,10 +358,34 @@ function ProfileEditor() {
           {t('Enregistrer')}
         </button>
       </div>
+
+      {canSync && (
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm settings-sync-btn"
+          onClick={handleSyncFromGarmin}
+          disabled={syncing}
+          aria-busy={syncing}
+        >
+          {syncing ? (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              {t('Synchronisation…')}
+            </>
+          ) : (
+            <>
+              <RefreshCw size={15} aria-hidden="true" />
+              {t('Synchroniser depuis Garmin')}
+            </>
+          )}
+        </button>
+      )}
+
       <p className="field-hint">
         {trimmed.length === 0
           ? t('Le prénom ne peut pas être vide.')
           : t('40 caractères maximum. Cette information reste sur cet appareil.')}
+        {canSync && ` ${t('Ou cliquez sur "Synchroniser depuis Garmin" pour importer votre prénom.')}`}
       </p>
     </form>
   );

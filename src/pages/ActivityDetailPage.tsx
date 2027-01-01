@@ -48,6 +48,21 @@ import { MetricChart } from '../components/MetricChart';
 import { RunTypeBadge } from '../components/RunTypeBadge';
 import { RunNavCard } from '../components/RunItems';
 
+function getWorkoutBadge(type: string) {
+  const workoutTypes: Record<string, { label: string; icon: typeof Zap }> = {
+    fractionne: { label: 'Fractionné', icon: Zap },
+    tempo: { label: 'Tempo', icon: Target },
+    long: { label: 'Sortie longue', icon: Footprints },
+    recup: { label: 'Récupération', icon: HeartPulse },
+    trail: { label: 'Trail', icon: Mountain },
+    endurance: { label: 'Endurance', icon: ActivityIcon },
+  };
+  const config = workoutTypes[type];
+  if (!config) return null;
+  const { label, icon: Icon } = config;
+  return <span className="workout-badge" aria-label={label}><Icon size={13} aria-hidden="true" /> {label}</span>;
+}
+
 const WEATHER_ICONS: Record<WeatherCondition, typeof Sun> = {
   sunny: Sun,
   partly: CloudSun,
@@ -195,11 +210,13 @@ function SectionHeader({
   title,
   sub,
   icon: Icon,
+  badge,
 }: {
   eyebrow: string;
   title: string;
   sub?: string;
   icon?: typeof Flame;
+  badge?: React.ReactNode;
 }) {
   return (
     <header className="card-head">
@@ -213,6 +230,7 @@ function SectionHeader({
           <Icon size={18} />
         </span>
       )}
+      {badge && <span className="card-head__badge">{badge}</span>}
     </header>
   );
 }
@@ -223,6 +241,7 @@ export function ActivityDetailPage() {
   const { activities, favorites, toggleFavorite, notify } = useApp();
   const [pulseKey, setPulseKey] = useState(0);
   const [detailRun, setDetailRun] = useState<Activity | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
   const sorted = useMemo(
     () => [...activities].sort((a, b) => b.date.localeCompare(a.date)),
@@ -235,11 +254,16 @@ export function ActivityDetailPage() {
   // Fetch full activity detail if not already loaded
   useEffect(() => {
     if (listRun && listRun.detailStatus === 'unfetched' && id) {
+      setIsLoadingDetail(true);
       fetchActivityDetail(id)
-        .then((detail) => setDetailRun(detail))
+        .then((detail) => {
+          setDetailRun(detail);
+          setIsLoadingDetail(false);
+        })
         .catch((error) => {
           console.error('[ActivityDetailPage] Failed to fetch activity detail:', error);
           notify(t('Impossible de charger les détails de la sortie.'), 'warning');
+          setIsLoadingDetail(false);
         });
     }
   }, [id, listRun?.detailStatus, notify]);
@@ -441,6 +465,31 @@ export function ActivityDetailPage() {
   const slowestPace = splitSummary?.slowest.paceSec ?? 1;
   const paceSpread = Math.max(1, slowestPace - fastestPace);
 
+  // Detect interval pattern in splits (for structured workouts)
+  const intervalPattern = useMemo(() => {
+    if (!run.splits || run.splits.length < 4) return null;
+    const paces = run.splits.map((s) => s.paceSec);
+    const paceDiff = Math.max(...paces) - Math.min(...paces);
+    if (paceDiff < 30) return null; // Not enough variation for intervals
+    
+    // Try to detect repeating pattern (e.g., fast/slow/fast/slow)
+    const fastPaces = paces.filter((p) => p < (Math.min(...paces) + paceSpread * 0.3));
+    const slowPaces = paces.filter((p) => p > (Math.max(...paces) - paceSpread * 0.3));
+    if (fastPaces.length >= 2 && slowPaces.length >= 2) {
+      // Check for alternating pattern
+      let alternations = 0;
+      for (let i = 1; i < paces.length; i++) {
+        const prevFast = paces[i - 1] < (Math.min(...paces) + paceSpread * 0.5);
+        const currFast = paces[i] < (Math.min(...paces) + paceSpread * 0.5);
+        if (prevFast !== currFast) alternations++;
+      }
+      if (alternations >= 3) {
+        return { type: 'interval', fastCount: fastPaces.length, slowCount: slowPaces.length };
+      }
+    }
+    return { type: 'variable', fastCount: fastPaces.length, slowCount: slowPaces.length };
+  }, [run.splits, paceSpread]);
+
   return (
     <div className="page detail-page" style={{ ['--type-color' as string]: meta.color }}>
       <div className="detail-topbar">
@@ -609,7 +658,13 @@ export function ActivityDetailPage() {
               })}
               icon={MapPin}
             />
-            <RouteMap activity={run} />
+            {isLoadingDetail && listRun && !detailRun ? (
+              <div className="detail-skeleton" style={{ minHeight: 300 }}>
+                <div className="skeleton-loader" />
+              </div>
+            ) : (
+              <RouteMap activity={run} />
+            )}
           </section>
 
           <section className="card detail-chart-card" aria-label={t('Analyse de la sortie')}>
@@ -619,7 +674,13 @@ export function ActivityDetailPage() {
               sub={t('Basculez entre FC, allure, altitude et cadence pour lire votre séance.')}
               icon={TrendingUp}
             />
-            <MetricChart streams={run.streams} />
+            {isLoadingDetail && listRun && !detailRun ? (
+              <div className="detail-skeleton" style={{ minHeight: 300 }}>
+                <div className="skeleton-loader" />
+              </div>
+            ) : (
+              <MetricChart streams={run.streams} />
+            )}
           </section>
 
           <section className="card detail-splits-card" aria-label={t('Splits par kilomètre')}>
@@ -634,6 +695,7 @@ export function ActivityDetailPage() {
                   : undefined
               }
               icon={Gauge}
+              badge={getWorkoutBadge(run.type)}
             />
 
             {run.splits.length === 0 ? (
@@ -655,6 +717,31 @@ export function ActivityDetailPage() {
                     <span className="split-highlight">
                       <Clock size={14} aria-hidden="true" />{' '}
                       {t('Km le plus lent : {pace} /km', { pace: formatPace(splitSummary.slowest.paceSec) })}
+                    </span>
+                  </div>
+                )}
+
+                {intervalPattern && (
+                  <div className="interval-summary">
+                    <span className="interval-badge">
+                      <Zap size={13} aria-hidden="true" />
+                      {intervalPattern.type === 'interval' 
+                        ? t('Entraînement intervalle détecté') 
+                        : t('Allure variable détectée')}
+                    </span>
+                    <span className="interval-stats">
+                      {intervalPattern.fastCount > 0 && (
+                        <span className="interval-stat interval-stat--fast">
+                          <span className="interval-stat__label">{t('Rapides')}</span>
+                          <strong>{intervalPattern.fastCount}</strong>
+                        </span>
+                      )}
+                      {intervalPattern.slowCount > 0 && (
+                        <span className="interval-stat interval-stat--slow">
+                          <span className="interval-stat__label">{t('Lents / récup')}</span>
+                          <strong>{intervalPattern.slowCount}</strong>
+                        </span>
+                      )}
                     </span>
                   </div>
                 )}

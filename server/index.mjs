@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchGarminActivities, getGarminConfig, looksLikePersonalApiKey, fetchPersonalActivityDetail, normalizePersonalActivity, fetchPersonalSummaries } from './garmin.mjs';
+import { fetchGarminActivities, getGarminConfig, looksLikePersonalApiKey, fetchPersonalActivityDetail, normalizePersonalActivity, fetchPersonalSummaries, fetchPersonalUserProfile } from './garmin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -171,6 +171,33 @@ app.get('/api/status', (_req, res) => {
     lastError: lastSyncError,
     lastChecked: new Date().toISOString(),
   });
+});
+
+app.get('/api/profile', async (req, res) => {
+  const config = getGarminConfig();
+  if (!config.active || config.authMode !== 'personal') {
+    return res.status(409).json({
+      error: 'not_configured',
+      message: 'Garmin Personal API non configurée.',
+    });
+  }
+  try {
+    const profile = await fetchPersonalUserProfile(config, { fetchImpl: fetch, retryDelay: sleep });
+    if (profile && profile.displayName) {
+      res.json({ source: 'garmin', profile });
+    } else {
+      res.status(404).json({
+        error: 'not_found',
+        message: 'Profil utilisateur non disponible via l\'API Garmin.',
+      });
+    }
+  } catch (error) {
+    console.error(`[garmin] Profil utilisateur indisponible : ${error.message}`);
+    res.status(502).json({
+      error: 'garmin_unavailable',
+      message: 'Impossible de récupérer le profil Garmin pour le moment.',
+    });
+  }
 });
 
 app.get('/api/activities', async (req, res) => {
