@@ -1210,3 +1210,10 @@
     font-size: 19px;
   }
 }
+
+@media (max-width: 480px) {
+  .settings-sync-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

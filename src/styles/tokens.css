@@ -388,6 +388,22 @@ pre {
   flex-shrink: 0;
 }
 
+.workout-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--lime-soft);
+  border: 1px solid var(--border-lime);
+  color: var(--lime);
+  flex-shrink: 0;
+}
+
 /* ── Buttons & chips ───────────────────────────────────────── */
 
 .btn {

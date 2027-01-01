@@ -717,4 +717,25 @@
   .splits-table td {
     padding: 9px 10px;
   }
+
+  .interval-summary {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .interval-badge {
+    justify-content: center;
+  }
+
+  .interval-stats {
+    justify-content: space-around;
+    gap: 8px;
+  }
+
+  .interval-stat {
+    padding: 5px 10px;
+    font-size: 9.5px;
+  }
 }
