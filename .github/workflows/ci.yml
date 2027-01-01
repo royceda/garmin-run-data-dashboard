@@ -70,6 +70,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      image-sha: ${{ steps.short-sha.outputs.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -107,6 +109,19 @@ jobs:
       - name: Get short SHA
         id: short-sha
         run: echo "sha=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
+
+  docker-image-scanning:
+    name: Docker Image Scanning
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Get short SHA
+        id: short-sha
+        run: echo "sha=$(echo ${{ needs.docker.outputs.image-sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
 
       - name: Pull image for Trivy scan
         run: docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.short-sha.outputs.sha }}
