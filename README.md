@@ -1,134 +1,134 @@
-# Stride — Tableau de bord running
+# Stride — Running Dashboard
 
-**Stride** est un tableau de bord sportif **multilingue (français, anglais, espagnol)** conçu pour suivre votre semaine de course à pied à partir de **Garmin Connect**.  
-Sans clé Garmin configurée, l’application démarre automatiquement en **mode démo** avec des données réalistes et déterministes.
-
----
-
-## Fonctionnalités
-
-- **Interface en 3 langues** : français, anglais et espagnol (réglable dans **Réglages** ou via le sélecteur compact de la barre supérieure). Tous les textes, dates, formats de nombres et données de démo sont traduits ; le choix est mémorisé dans le navigateur.
-- **Tableau de bord multi-périodes** : bascule **Semaine / Mois / Année** avec navigation dans le temps.
-  - Vue **semaine** : distance parcourue, progression vers l’objectif hebdomadaire, comparaison avec la semaine précédente, rythme des 7 jours, tendance sur 8 semaines et zones cardiaques.
-  - Vue **mois** : distance, temps, allure et FC du mois avec comparaison au mois précédent, rythme jour par jour, progression vers l’objectif mensuel, répartition par type de séance et zones cardiaques.
-  - Vue **année** : bilan annuel complet (distance, temps, allure, FC), rythme mois par mois, progression vers l’objectif annuel, types de séance et zones cardiaques.
-- **Records personnels (`/records`)** : meilleures performances sur **1 km, 5 km, 10 km, semi-marathon et marathon**, extraites du meilleur segment continu de chaque sortie, avec **classement mondial estimé** (« Top X % »), niveau (Élite, Très avancé, Avancé, Confirmé, Intermédiaire, Loisir, Débutant), jauge de position, palier suivant à viser et méthodologie détaillée. Les distances non encore courues affichent leur progression à débloquer.
-- **Mes sorties** : liste complète avec recherche, filtres par type de séance (*Endurance*, *Fractionné*, *Tempo*, *Sortie longue*, *Récupération*, *Trail*), tri et bascule **Liste / Cartes**.
-- **Fiche détaillée par sortie** :
-  - métriques clés (distance, durée, allure moyenne, FC moy./max, dénivelé, calories, cadence, charge d’entraînement),
-  - carte interactive **Leaflet** (fond sombre Esri Dark Gray Canvas, tracé coloré selon l’allure, marqueurs départ/arrivée, recentrage et plein écran),
-  - courbes interactives **FC / Allure / Altitude / Cadence**,
-  - splits par kilomètre,
-  - temps passé par zone cardiaque (Z1–Z5),
-  - dynamique de course, météo, notes, effort perçu, favoris et export **GPX**.
-- **Calendrier mensuel** : vue mois par mois des sorties effectuées et des séances planifiées, panneau de détail du jour et lien vers le tableau de bord de la semaine.
-- **Réglages & aide** : langue de l’interface, édition de l’objectif hebdomadaire, prénom/profil, export des préférences en JSON, réinitialisation, guide de connexion Garmin (Personal API) et FAQ.
-- **Mode démo / Garmin automatique** : indicateur clair de la source active et bascule de secours automatique en cas d’erreur ou d’absence de données.
+**Stride** is a **multilingual (French, English, Spanish)** sports dashboard designed to track your running week from **Garmin Connect**.  
+Without a Garmin key configured, the app automatically starts in **demo mode** with realistic, deterministic data.
 
 ---
 
-## Démarrage rapide
+## Features
 
-### Prérequis
+- **3-Language Interface**: French, English, Spanish (configurable in **Settings** or via the compact selector in the top bar). All text, dates, number formats, and demo data are translated; the choice is saved in the browser.
+- **Multi-Period Dashboard**: Switch between **Week / Month / Year** with time navigation.
+  - **Week view**: distance covered, progress toward weekly goal, comparison with previous week, 7-day pace, 8-week trend, and heart-rate zones.
+  - **Month view**: distance, time, pace, and HR for the month with comparison to previous month, day-by-day pace, progress toward monthly goal, breakdown by run type, and heart-rate zones.
+  - **Year view**: complete annual summary (distance, time, pace, HR), month-by-month pace, progress toward annual goal, run types, and heart-rate zones.
+- **Personal Records (`/records`)**: best performances on **1 km, 5 km, 10 km, half-marathon, and marathon**, extracted from the fastest continuous segment of each run, with **estimated world ranking** ("Top X%"), level (Elite, Very Advanced, Advanced, Confirmed, Intermediate, Recreational, Beginner), position gauge, next tier target, and detailed methodology. Distances not yet run show their unlock progress.
+- **My Runs**: complete list with search, filters by run type (*Endurance, Interval, Tempo, Long Run, Recovery, Trail*), sorting, and toggle **List / Map**.
+- **Run Detail Page**:
+  - key metrics (distance, duration, avg pace, avg/max HR, elevation, calories, cadence, training load),
+  - interactive **Leaflet** map (dark Esri Dark Gray Canvas basemap, pace-colored route, start/end markers, recenter & fullscreen),
+  - interactive **HR / Pace / Elevation / Cadence** charts,
+  - kilometer splits,
+  - time per HR zone (Z1–Z5),
+  - running dynamics, weather, notes, perceived effort, favorites, and **GPX export**.
+- **Monthly Calendar**: month-by-month view of completed runs and planned sessions, day detail panel, and link to the week dashboard.
+- **Settings & Help**: interface language, weekly goal editing, first name/profile, JSON preferences export, reset, Garmin connection guide (Personal API) and FAQ.
+- **Demo / Auto-Garmin**: clear indicator of active data source and automatic fallback to demo on error or missing data.
 
-- **Node.js 20+** (recommandé : 22 ou 24)
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Node.js 20+** (recommended: 22 or 24)
 - **npm**
 
-### Installation et lancement
+### Install & Run
 
 ```bash
 npm install
 npm run dev
 ```
 
-Deux serveurs démarrent en parallèle :
+Two servers start in parallel:
 
-- **Interface web (Vite)** : http://localhost:5173
-- **API locale (Express)** : http://localhost:8787
+- **Web UI (Vite)**: http://localhost:5173
+- **Local API (Express)**: http://localhost:8787
 
-Aucune clé n’est requise pour découvrir Stride : le mode démo s’active automatiquement.
+No key required to try Stride: demo mode activates automatically.
 
 ---
 
-## Connexion à Garmin (facultatif)
+## Garmin Connection (Optional)
 
-Stride utilise la **Garmin Connect Personal API** avec une **simple clé API personnelle** — aucun compte développeur partenaire n’est nécessaire. La clé est lue **uniquement par le serveur Express** (`server/`) et n’est jamais exposée au navigateur.
+Stride uses the **Garmin Connect Personal API** with a **single personal API key** — no partner developer account needed. The key is read **only by the Express server** (`server/`) and is never exposed to the browser.
 
-### 1. Générer votre clé API personnelle
+### 1. Generate Your Personal API Key
 
-1. Connectez-vous à **Garmin Connect** sur le web.
-2. Ouvrez **Profil et compte → Réglages → Clé API personnelle** (Personal API Key).
-3. Générez une clé et **copiez-la immédiatement** : elle n’est affichée qu’une seule fois. Une clé valide **commence par `GCDC_`** et contient lettres, chiffres, points et tirets (sans espaces ni guillemets dans `.env`).
-4. Choisissez sa durée de validité (30, 90, 180 ou 365 jours) ; à l’expiration, générez une nouvelle clé.
+1. Log in to **Garmin Connect** on the web.
+2. Open **Profile & Account → Settings → Personal API Key**.
+3. Generate a key and **copy it immediately**: it is shown only once. A valid key **starts with `GCDC_`** and contains letters, digits, dots, and hyphens (no spaces or quotes in `.env`).
+4. Choose its validity (30, 90, 180, or 365 days); at expiration, generate a new key.
 
-> **Erreur 401 au jeton ?** Si `POST …/personal-api-key/token` répond `401`, la clé est refusée par Garmin : vérifiez qu’elle correspond bien au format `GCDC_…` (et non à un autre jeton), qu’elle n’est pas expirée ou révoquée, puis générez une nouvelle clé. Certains comptes rencontrent aussi un problème temporaire côté Garmin (voir les forums développeurs Garmin). Stride affiche désormais l’erreur dans l’interface (bouton Synchroniser + page Réglages) au lieu de basculer silencieusement en démo.
+> **401 token error?** If `POST …/personal-api-key/token` returns `401`, Garmin rejected the key: verify it matches the `GCDC_…` format (not another token), isn't expired or revoked, then generate a new key. Some accounts experience a temporary Garmin-side issue (see Garmin developer forums). Stride now surfaces the error in the UI (Sync button + Settings page) instead of silently falling back to demo.
 
-### 2. Configurer le serveur
+### 2. Configure the Server
 
 ```bash
 cp .env.example .env
 ```
 
-Renseignez ensuite dans `.env` :
+Then edit `.env`:
 
 ```bash
-GARMIN_PERSONAL_API_KEY=votre_cle_personnelle
+GARMIN_PERSONAL_API_KEY=your_personal_key
 ```
 
-Relancez `npm run dev` (ou `npm start` en production). Le serveur échange la clé contre un **jeton Bearer valable 24 h**, le garde en cache mémoire et le renouvelle automatiquement (y compris en cas de réponse `401`). Aucun jeton n’est stocké sur disque ni envoyé au navigateur.
+Restart `npm run dev` (or `npm start` in production). The server exchanges the key for a **24 h Bearer token**, caches it in memory, and renews it automatically (including on `401` responses). No token is stored on disk or sent to the browser.
 
-> **Option héritée** : si vous êtes partenaire du Garmin Connect Developer Program, les quatre identifiants OAuth 1.0a de la **Garmin Health API** (`GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_ACCESS_TOKEN`, `GARMIN_ACCESS_TOKEN_SECRET`) restent pris en charge lorsque aucune clé personnelle n’est définie. En cas de double configuration, la clé personnelle est prioritaire.
+> **Legacy option**: if you're a Garmin Connect Developer Program partner, the four **Garmin Health API** OAuth 1.0a credentials (`GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_ACCESS_TOKEN`, `GARMIN_ACCESS_TOKEN_SECRET`) are still supported when no personal key is set. If both are configured, the personal key takes priority.
 
-### Variables d’environnement
+### Environment Variables
 
-| Variable | Obligatoire | Défaut | Description |
+| Variable | Required | Default | Description |
 | --- | :---: | --- | --- |
-| `GARMIN_PERSONAL_API_KEY` | Oui* | — | Clé API personnelle Garmin Connect (alias accepté : `GARMIN_API_KEY`) |
-| `GARMIN_CLIENT_ID` | Non | — | Consumer key OAuth 1.0a (Garmin Health API héritée) |
-| `GARMIN_CLIENT_SECRET` | Non | — | Consumer secret OAuth 1.0a |
-| `GARMIN_ACCESS_TOKEN` | Non | — | Access token OAuth 1.0a de l’utilisateur |
-| `GARMIN_ACCESS_TOKEN_SECRET` | Non | — | Access token secret OAuth 1.0a |
-| `GARMIN_PERSONAL_API_BASE_URL` | Non | `https://personal.connectapi.garmin.com` | URL de base de la Personal API |
-| `GARMIN_API_BASE_URL` | Non | `https://apis.garmin.com` | URL de base de l’API Garmin Health (héritée) |
-| `GARMIN_MAX_HR` | Non | `190` | FC max de référence pour les zones cardiaques (120–230) |
-| `GARMIN_DAYS` | Non | `90` | Nombre de jours d’historique récupérés (1–365) |
-| `GARMIN_MAX_ACTIVITIES` | Non | `80` | Nombre max de sorties renvoyées (1–300) |
-| `GARMIN_DETAIL_LIMIT` | Non | `40` | Nombre max de sorties récentes enrichies (résumé détaillé + fichier FIT d’origine) |
-| `GARMIN_DEMO` | Non | — | Mettre à `1` ou `true` pour forcer le mode démo |
-| `API_PORT` | Non | `8787` | Port d’écoute du serveur Express |
+| `GARMIN_PERSONAL_API_KEY` | Yes* | — | Garmin Connect Personal API key (alias: `GARMIN_API_KEY`) |
+| `GARMIN_CLIENT_ID` | No | — | OAuth 1.0a consumer key (legacy Garmin Health API) |
+| `GARMIN_CLIENT_SECRET` | No | — | OAuth 1.0a consumer secret |
+| `GARMIN_ACCESS_TOKEN` | No | — | User's OAuth 1.0a access token |
+| `GARMIN_ACCESS_TOKEN_SECRET` | No | — | OAuth 1.0a access token secret |
+| `GARMIN_PERSONAL_API_BASE_URL` | No | `https://personal.connectapi.garmin.com` | Personal API base URL |
+| `GARMIN_API_BASE_URL` | No | `https://apis.garmin.com` | Legacy Garmin Health API base URL |
+| `GARMIN_MAX_HR` | No | `190` | Reference max HR for zones (120–230) |
+| `GARMIN_DAYS` | No | `90` | History window in days (1–365) |
+| `GARMIN_MAX_ACTIVITIES` | No | `80` | Max runs returned (1–300) |
+| `GARMIN_DETAIL_LIMIT` | No | `40` | Max recent runs enriched with detailed summary + FIT file |
+| `GARMIN_DEMO` | No | — | Set to `1` or `true` to force demo mode |
+| `API_PORT` | No | `8787` | Express server listen port |
 
-*\* Requis uniquement pour activer le mode Garmin réel (ou les quatre clés OAuth 1.0a en alternative). Si aucune clé n’est présente, Stride bascule automatiquement sur les données de démo.*
+*\* Required only to enable real Garmin mode (or four OAuth 1.0a keys as alternative). If no key is present, Stride automatically falls back to demo data.*
 
-### Ce qui est récupéré depuis la Personal API
+### What the Personal API Returns
 
-- **Liste des activités** : `GET /activitylist-service/activities/search/activities` (pagination par 100, filtrée sur les activités de course, sur la fenêtre `GARMIN_DAYS`).
-- **Détails des sorties récentes** : `GET /activity-service/activity/{id}` pour le résumé détaillé (durée, FC, cadence, température, etc.), puis `GET /download-service/files/activity/{id}` pour télécharger l’archive ZIP contenant le fichier FIT d’origine. Stride extrait et analyse ce fichier FIT côté serveur (sans dépendance externe) pour obtenir les streams (FC, allure, altitude, cadence), le tracé GPS et les splits kilométriques. Limité aux `GARMIN_DETAIL_LIMIT` sorties les plus récentes, avec 4 requêtes en parallèle ; en cas d’échec, la sortie reste disponible avec ses données de résumé.
-- **Zones cardiaques** : `hrTimeInZone_1..5` du résumé, sinon reconstruites depuis les streams.
-- Les champs absents de la Personal API (matériel, météo détaillée, readiness) restent vides et sont masqués dans l’interface. Les splits sont reconstruits depuis les streams ; sans streams, la fiche affiche les métriques de résumé.
+- **Activity list**: `GET /activitylist-service/activities/search/activities` (paginated by 100, filtered to running activities, within `GARMIN_DAYS` window).
+- **Recent run details**: `GET /activity-service/activity/{id}` for detailed summary (duration, HR, cadence, temperature, etc.), then `GET /download-service/files/activity/{id}` to download the ZIP containing the original FIT file. Stride extracts and parses the FIT file server-side (no external dependency) to get streams (HR, pace, elevation, cadence), GPS route, and kilometer splits. Limited to `GARMIN_DETAIL_LIMIT` most recent runs, with 4 parallel requests; on failure, the run remains available with summary data.
+- **HR zones**: `hrTimeInZone_1..5` from summary, otherwise reconstructed from streams.
+- Missing fields (gear, detailed weather, readiness) remain empty and are hidden in the UI. Splits are reconstructed from streams; without streams, the detail page shows summary metrics.
 
-### Limites connues
+### Known Limits
 
-- La Personal API Garmin est une API personnelle : les données disponibles dépendent du compte et des services activés par Garmin. Le tracé GPS et le détail des tours peuvent être partiels ou absents selon les activités.
-- Les activités Garmin sont mises en cache **5 minutes en mémoire** côté serveur ; les jetons Bearer personnels sont valables **24 h** et renouvelés automatiquement.
-- Les préférences utilisateur (langue, objectif, prénom, favoris, vue des sorties) sont stockées localement dans le navigateur (`localStorage`).
-- Les classements mondiaux des records sont des **estimations indicatives** calculées à partir de repères de performance de coureurs amateurs (tous âges et genres confondus) ; ils ne constituent pas un classement officiel.
+- Garmin Personal API is a personal API: available data depends on the account and services enabled by Garmin. GPS trace and lap details may be partial or absent depending on activities.
+- Garmin activities are cached **5 minutes in memory** server-side; personal Bearer tokens are valid **24 h** and auto-renewed.
+- User preferences (language, goal, first name, favorites, runs view) are stored locally in the browser (`localStorage`).
+- World rankings on records are **indicative estimates** calculated from amateur runner performance benchmarks (all ages/genders); they are not official rankings.
 
 ---
 
-## Scripts disponibles
+## Available Scripts
 
-| Commande | Description |
+| Command | Description |
 | --- | --- |
-| `npm run dev` | Lance l’API Express et le serveur de dev Vite en parallèle |
-| `npm run build` | Vérifie les types TypeScript puis compile le frontend dans `dist/` |
-| `npm run typecheck` | Vérifie les types TypeScript sans émettre de fichiers |
-| `npm test` | Exécute la suite de tests **Vitest** (données démo, stats hebdo/mensuelles/annuelles, records & percentiles mondiaux, formatage, i18n, adaptateur Garmin Personal API / Health API) |
-| `npm start` | Lance le serveur Express en production (sert aussi `dist/`) |
+| `npm run dev` | Starts Express API and Vite dev server in parallel |
+| `npm run build` | Type-checks TypeScript then compiles frontend to `dist/` |
+| `npm run typecheck` | Type-checks TypeScript without emitting files |
+| `npm test` | Runs **Vitest** suite (demo data, weekly/monthly/yearly stats, records & world percentiles, formatting, i18n, Garmin Personal API / Health API adapters) |
+| `npm start` | Runs Express server in production (serves `dist/` as well) |
 
 ---
 
-## Stack technique
+## Tech Stack
 
-- **Frontend** : React 19, TypeScript, Vite, React Router 7, Recharts, Leaflet, lucide-react, date-fns, i18n interne (FR/EN/ES sans dépendance)
-- **Backend** : Express 5, dotenv, clé API personnelle Garmin Connect + jeton Bearer 24 h, signature OAuth 1.0a HMAC-SHA1 pour l’API Health héritée (`server/garmin.mjs`)
-- **Tests** : Vitest
+- **Frontend**: React 19, TypeScript, Vite, React Router 7, Recharts, Leaflet, lucide-react, date-fns, custom i18n (FR/EN/ES, no external dependency)
+- **Backend**: Express 5, dotenv, Garmin Connect Personal API key + 24 h Bearer token, OAuth 1.0a HMAC-SHA1 for legacy Health API (`server/garmin.mjs`)
+- **Tests**: Vitest
