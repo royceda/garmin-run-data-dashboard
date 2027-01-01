@@ -4,7 +4,8 @@ yarn.lock
 package-lock.json
 
 # Environment variables
-.env*.env*
+.env*
+.env*
 .local
 
 # Production builds
