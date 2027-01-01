@@ -1,7 +1,6 @@
 # Dependencies
 node_modules/
 yarn.lock
-package-lock.json
 
 # Environment variables
 .env*
@@ -20,3 +19,5 @@ package-lock.json
 *.map
 
 *.db
+
+.cache
