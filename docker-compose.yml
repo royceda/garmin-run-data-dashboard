@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  # Backend API server
+  api:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      - GARMIN_PERSONAL_API_KEY=${GARMIN_PERSONAL_API_KEY}
+      - GARMIN_API_BASE_URL=https://apis.garmin.com
+      - GARMIN_DAYS=365
+    volumes:
+      - /Users/da/Documents/garmin/garmin_activities.db:/app/garmin_activities.db:ro
+    restart: unless-stopped
+
+  # Frontend Vite app
+  web:
+    build: .
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8787
+    depends_on:
+      - api
+    volumes:
+      - /app/node_modules
+    restart: unless-stopped
