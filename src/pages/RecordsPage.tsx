@@ -15,6 +15,9 @@ import {
   Timer,
   TrendingUp,
   Trophy,
+  Activity as ActivityIcon,
+  Footprints,
+  Flame,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../i18n';
@@ -28,6 +31,7 @@ import {
   type PersonalBest,
   type WorldRankingEstimate,
 } from '../lib/records';
+import { Vo2MaxEvolutionChart } from '../components/charts';
 import type { Activity } from '../types';
 
 /** Marker position (0–100) on a logarithmic scale from top 0.1 % to 100 %. */
@@ -170,11 +174,14 @@ function RecordCard({ record }: RecordCardProps) {
             <span className="record-scale__marker" style={{ left: `${marker}%` }} />
           </div>
           <div className="record-scale__labels" aria-hidden="true">
-            <span>{t('Top {percent}', { percent: formatPercent(0.1, 1) })}</span>
-            <span>{t('Top {percent}', { percent: formatPercent(1, 0) })}</span>
-            <span>{t('Top {percent}', { percent: formatPercent(10, 0) })}</span>
-            <span>{t('Top {percent}', { percent: formatPercent(50, 0) })}</span>
-            <span>{formatPercent(100, 0)}</span>
+            {[0.1, 1, 10, 50, 100].map((p) => (
+              <span
+                key={p}
+                style={{ left: `${scalePosition(p)}%` }}
+              >
+                {t('Top {percent}', { percent: formatPercent(p, p < 1 ? 1 : 0) })}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -254,6 +261,14 @@ export function RecordsPage() {
       : null;
   const averageTopRounded = averageTop != null ? Math.round(averageTop * 10) / 10 : null;
 
+  // Best VO2 max from activities
+  const bestVo2Max = useMemo(() => {
+    const vo2maxValues = activities
+      .map((a) => a.vo2max)
+      .filter((v): v is number => v != null && v > 0);
+    return vo2maxValues.length > 0 ? Math.max(...vo2maxValues) : null;
+  }, [activities]);
+
   const firstName = runnerName.trim().split(/\s+/)[0] || t('Coureur');
   const bestWorld: WorldRankingEstimate | null = best?.world ?? null;
 
@@ -289,17 +304,23 @@ export function RecordsPage() {
             <div className="kpi-card__body">
               <span className="kpi-card__label">{t('VO2 max')}</span>
               <div className="kpi-card__value">
-                {best?.world?.topPercentLabel || '—'}
-                <small>{t('Niveau estimé')}</small>
+                {bestVo2Max != null ? (
+                  <>
+                    {bestVo2Max}
+                    <small>{t('ml/kg/min')}</small>
+                  </>
+                ) : (
+                  '—'
+                )}
               </div>
-              <span className="kpi-card__sub">{t('Basé sur votre record mondial')}</span>
+              <span className="kpi-card__sub">{t('Meilleur relevé')}</span>
             </div>
           </article>
 
           <article className="kpi-card card">
             <div className="kpi-card__top">
               <span className="kpi-card__icon" style={{ background: '#5aa9ff', color: '#fff' }}>
-                <HeartPulse size={18} aria-hidden="true" />
+                <Footprints size={18} aria-hidden="true" />
               </span>
               <span className="kpi-card__delta-wrap" title={t('Distance totale courue')}>
                 <span className="delta-chip delta-chip--neutral">—</span>
@@ -320,7 +341,7 @@ export function RecordsPage() {
           <article className="kpi-card card">
             <div className="kpi-card__top">
               <span className="kpi-card__icon" style={{ background: '#ff7a55', color: '#fff' }}>
-                <HeartPulse size={18} aria-hidden="true" />
+                <Flame size={18} aria-hidden="true" />
               </span>
               <span className="kpi-card__delta-wrap" title={t('Calories brûlées totales')}>
                 <span className="delta-chip delta-chip--neutral">—</span>
@@ -433,6 +454,27 @@ export function RecordsPage() {
             </div>
           </div>
         )}
+      </section>
+
+      {/* VO2 max evolution chart */}
+      <section className="records-vo2max card" aria-label={t('Évolution du VO2 max')}>
+        <header className="card-head">
+          <div>
+            <p className="eyebrow">{t('Forme cardio')}</p>
+            <h2 className="card-title">{t('Évolution du VO2 max au fil du temps')}</h2>
+          </div>
+          <span className="card-head__icon" aria-hidden="true">
+            <ActivityIcon size={18} />
+          </span>
+        </header>
+        <div className="records-vo2max__chart">
+          <Vo2MaxEvolutionChart
+            data={activities
+              .filter((a) => a.vo2max != null && a.vo2max > 0)
+              .map((a) => ({ date: a.date, vo2max: a.vo2max!, activityId: a.id }))}
+            height={260}
+          />
+        </div>
       </section>
 
       <section className="records-grid" aria-label={t('Records personnels par distance')}>

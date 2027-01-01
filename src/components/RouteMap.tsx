@@ -52,14 +52,27 @@ interface Segment {
   color: string;
 }
 
-function buildSegments(activity: Activity): { segments: Segment[]; hasPaceGradient: boolean } {
+interface BuildSegmentsResult {
+  segments: Segment[];
+  hasPaceGradient: boolean;
+  downsampledRoute: LatLng[];
+}
+
+function buildSegments(activity: Activity): BuildSegmentsResult {
   const { route, streams } = activity;
+  
+  // Downsample route for performance (max 300 points)
+  const maxPoints = 300;
+  const downsampledRoute = route.length > maxPoints
+    ? route.filter((_, i) => i % Math.ceil(route.length / maxPoints) === 0)
+    : route;
+  
   const validPaces = streams
     .map((point) => point.pace)
     .filter((pace) => Number.isFinite(pace) && pace >= 140 && pace <= 900)
     .sort((a, b) => a - b);
 
-  const hasPaceGradient = validPaces.length >= 6 && route.length >= 3;
+  const hasPaceGradient = validPaces.length >= 6 && downsampledRoute.length >= 3;
   const fast = hasPaceGradient ? percentile(validPaces, 0.12) : 0;
   const slow = hasPaceGradient ? percentile(validPaces, 0.88) : 0;
   const spread = Math.max(1, slow - fast);
@@ -78,10 +91,10 @@ function buildSegments(activity: Activity): { segments: Segment[]; hasPaceGradie
   };
 
   const segments: Segment[] = [];
-  for (let i = 1; i < route.length; i += 1) {
+  for (let i = 1; i < downsampledRoute.length; i += 1) {
     let color = fallbackColor;
     if (hasPaceGradient && streams.length > 0) {
-      const fraction = (i - 0.5) / (route.length - 1);
+      const fraction = (i - 0.5) / (downsampledRoute.length - 1);
       const streamIndex = Math.min(
         streams.length - 1,
         Math.max(0, Math.round(fraction * (streams.length - 1))),
@@ -91,10 +104,10 @@ function buildSegments(activity: Activity): { segments: Segment[]; hasPaceGradie
         color = paceToColor((pace - fast) / spread * 0.82 + 0.09);
       }
     }
-    segments.push({ from: route[i - 1], to: route[i], color });
+    segments.push({ from: downsampledRoute[i - 1], to: downsampledRoute[i], color });
   }
 
-  return { segments, hasPaceGradient };
+  return { segments, hasPaceGradient, downsampledRoute };
 }
 
 export function RouteMap({ activity, className }: RouteMapProps) {
@@ -106,7 +119,7 @@ export function RouteMap({ activity, className }: RouteMapProps) {
   const [ready, setReady] = useState(false);
   const route = activity.route;
 
-  const { segments, hasPaceGradient } = useMemo(() => buildSegments(activity), [activity]);
+  const { segments, hasPaceGradient, downsampledRoute } = useMemo(() => buildSegments(activity), [activity]);
 
   const fitRoute = useCallback(() => {
     const map = mapRef.current;
@@ -152,7 +165,7 @@ export function RouteMap({ activity, className }: RouteMapProps) {
     tiles.addTo(map);
 
     // Casing gives the pace-coloured line contrast against the dark basemap.
-    L.polyline(route, {
+    L.polyline(downsampledRoute, {
       color: '#05080c',
       weight: 10,
       opacity: 0.72,
@@ -173,7 +186,7 @@ export function RouteMap({ activity, className }: RouteMapProps) {
         }).addTo(map);
       }
     } else {
-      L.polyline(route, {
+      L.polyline(downsampledRoute, {
         color: '#d4ff3f',
         weight: 5,
         opacity: 0.95,

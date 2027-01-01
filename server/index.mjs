@@ -3,27 +3,45 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchGarminActivities, getGarminConfig, looksLikePersonalApiKey } from './garmin.mjs';
+import { fetchGarminActivities, getGarminConfig, looksLikePersonalApiKey, fetchPersonalActivityDetail, normalizePersonalActivity, fetchPersonalSummaries } from './garmin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 const distDir = path.join(projectRoot, 'dist');
 
+// Cache configuration
+const CACHE_DIR = process.env.CACHE_DIR ? path.resolve(process.env.CACHE_DIR) : path.join(projectRoot, '.cache', 'garmin');
+const CACHE_TTL_MS = Number.parseInt(process.env.CACHE_TTL_MS || '300000', 10); // 5 min default
+const ACTIVITY_CACHE_TTL_MS = Number.parseInt(process.env.ACTIVITY_CACHE_TTL_MS || '86400000', 10); // 24h for details
+
+// Ensure cache directory exists
+function ensureCacheDir() {
+  if (!fs.existsSync(CACHE_DIR)) {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+  }
+  const activitiesDir = path.join(CACHE_DIR, 'activities');
+  if (!fs.existsSync(activitiesDir)) {
+    fs.mkdirSync(activitiesDir, { recursive: true });
+  }
+}
+
+ensureCacheDir();
+
 const app = express();
 app.disable('x-powered-by');
 
 const PORT = Number.parseInt(process.env.API_PORT || '8787', 10) || 8787;
-const CACHE_TTL_MS = 5 * 60 * 1000;
 const AUTH_ERROR_MESSAGE =
   'Clé API personnelle refusée par Garmin (401). Vérifiez ou régénérez votre clé dans Garmin Connect.';
 const AUTH_ERROR_SHORT = 'Clé API refusée par Garmin (401). Vérifiez ou régénérez votre clé API personnelle dans Garmin Connect.';
-let cache = { activities: null, fetchedAt: 0 };
+
+let memoryCache = { activities: null, rawSummaries: null, fetchedAt: 0 };
 /** Last failed Garmin sync, exposed on /api/status so the UI can explain demo fallback. */
 let lastSyncError = null;
 
 function cacheIsFresh() {
-  return Array.isArray(cache.activities) && Date.now() - cache.fetchedAt < CACHE_TTL_MS;
+  return Array.isArray(memoryCache.activities) && Date.now() - memoryCache.fetchedAt < CACHE_TTL_MS;
 }
 
 function recordSyncError(error) {
@@ -37,19 +55,80 @@ function recordSyncError(error) {
   return lastSyncError;
 }
 
-async function loadActivities(config, { force = false } = {}) {
-  if (!force && cacheIsFresh()) {
-    return { activities: cache.activities, fetchedAt: new Date(cache.fetchedAt).toISOString(), cached: true };
-  }
+// File cache helpers
+function getActivitiesCachePath() {
+  return path.join(CACHE_DIR, 'activities.json');
+}
+
+function getActivityCachePath(activityId) {
+  const numericId = activityId.replace(/^garmin-/, '');
+  return path.join(CACHE_DIR, 'activities', `${numericId}.json`);
+}
+
+function readJsonFile(filePath, maxAgeMs = null) {
   try {
-    const activities = await fetchGarminActivities(config);
-    cache = { activities, fetchedAt: Date.now() };
+    if (!fs.existsSync(filePath)) return null;
+    const stats = fs.statSync(filePath);
+    if (maxAgeMs && Date.now() - stats.mtimeMs > maxAgeMs) return null;
+    const content = fs.readFileSync(filePath, 'utf8');
+    return JSON.parse(content);
+  } catch {
+    return null;
+  }
+}
+
+function writeJsonFile(filePath, data) {
+  try {
+    ensureCacheDir();
+    fs.writeFileSync(filePath, JSON.stringify(data), 'utf8');
+    return true;
+  } catch (error) {
+    console.warn(`[cache] Failed to write ${filePath}:`, error.message);
+    return false;
+  }
+}
+
+async function loadActivities(config, { force = false } = {}) {
+  // Check memory cache first
+  if (!force && cacheIsFresh()) {
+    return { activities: memoryCache.activities, fetchedAt: new Date(memoryCache.fetchedAt).toISOString(), cached: true };
+  }
+
+  // Check file cache
+  if (!force) {
+    const fileCache = readJsonFile(getActivitiesCachePath(), CACHE_TTL_MS);
+    if (fileCache && Array.isArray(fileCache.activities)) {
+      memoryCache = { activities: fileCache.activities, rawSummaries: null, fetchedAt: fileCache.fetchedAt };
+      return { activities: fileCache.activities, fetchedAt: new Date(fileCache.fetchedAt).toISOString(), cached: true };
+    }
+  }
+
+  try {
+    let activities;
+    let rawSummaries = null;
+    if (config.authMode === 'personal') {
+      const { fetchPersonalActivities } = await import('./garmin.mjs');
+      activities = await fetchPersonalActivities(config, { fetchImpl: fetch, retryDelay: sleep });
+    } else {
+      activities = await fetchGarminActivities(config);
+    }
+    const fetchedAt = Date.now();
+    memoryCache = { activities, rawSummaries, fetchedAt };
+    
+    // Write to file cache
+    writeJsonFile(getActivitiesCachePath(), { activities, fetchedAt });
+    
     lastSyncError = null;
-    return { activities, fetchedAt: new Date(cache.fetchedAt).toISOString(), cached: false };
+    return { activities, fetchedAt: new Date(fetchedAt).toISOString(), cached: false };
   } catch (error) {
     recordSyncError(error);
     throw error;
   }
+}
+
+// Helper sleep function for retryDelay
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 app.get('/api/health', (_req, res) => {
@@ -127,11 +206,47 @@ app.get('/api/activities/:id', async (req, res) => {
     return res.status(409).json({ error: 'not_configured', message: 'Garmin Health API non configurée.' });
   }
   try {
+    // First get from cache or fetch summaries
     const result = await loadActivities(config);
-    const activity = result.activities.find((item) => item.id === req.params.id);
+    let activity = result.activities.find((item) => item.id === req.params.id);
+    
     if (!activity) {
       return res.status(404).json({ error: 'not_found', message: 'Activité introuvable.' });
     }
+
+    // Check file cache for detailed activity
+    const activityCachePath = getActivityCachePath(req.params.id);
+    if (activity.detailStatus === 'unfetched') {
+      const cachedDetail = readJsonFile(activityCachePath, ACTIVITY_CACHE_TTL_MS);
+      if (cachedDetail) {
+        activity = cachedDetail;
+        activity.detailStatus = 'fetched';
+        console.log(`[cache] Loaded detail for ${req.params.id} from file cache`);
+      }
+    }
+
+    // If activity doesn't have full details, fetch them on demand
+    if (activity.detailStatus === 'unfetched' && config.authMode === 'personal') {
+      // Extract numeric ID from garmin- prefix
+      const numericId = req.params.id.replace(/^garmin-/, '');
+      
+      // Fetch raw summary for this activity
+      const rawSummaries = await fetchPersonalSummaries(config, { fetchImpl: fetch, retryDelay: sleep });
+      const rawSummary = rawSummaries.find((s) => String(s.activityId) === numericId || String(s.summaryId) === numericId);
+      
+      // Fetch detail payload and FIT data using numeric ID
+      const { detailPayload, fitData } = await fetchPersonalActivityDetail(config, numericId);
+      
+      if (rawSummary && (detailPayload || fitData)) {
+        activity = normalizePersonalActivity(rawSummary, detailPayload, config, fitData);
+        activity.detailStatus = 'fetched';
+        
+        // Save to file cache
+        writeJsonFile(activityCachePath, activity);
+        console.log(`[cache] Saved detail for ${req.params.id} to file cache`);
+      }
+    }
+
     return res.json({ source: 'garmin', activity, fetchedAt: result.fetchedAt });
   } catch (error) {
     console.error(`[garmin] Détail indisponible : ${error.message}`);

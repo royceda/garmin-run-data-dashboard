@@ -212,6 +212,24 @@
   flex-shrink: 0;
 }
 
+/* ── VO2 max evolution chart ───────────────────────────────── */
+
+.records-vo2max {
+  margin-bottom: 18px;
+}
+
+.records-vo2max__chart {
+  min-height: 260px;
+}
+
+.vo2max-trend {
+  flex-wrap: wrap;
+}
+
+.vo2max-trend > span {
+  flex-shrink: 0;
+}
+
 /* ── Records grid & cards ──────────────────────────────────── */
 
 .records-grid {
@@ -481,15 +499,23 @@
 }
 
 .record-scale__labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
   margin-top: 10px;
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--faint);
   white-space: nowrap;
+  pointer-events: none;
+}
+
+.record-scale__labels span {
+  position: absolute;
+  transform: translateX(-50%);
+  top: 0;
 }
 
 .record-world__line {

@@ -1,11 +1,14 @@
 import { useId } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
   Line,
+  LineChart,
   Pie,
   PieChart,
   ReferenceLine,
@@ -18,10 +21,24 @@ import {
   type XAxisTickContentProps,
 } from 'recharts';
 import type { WeekSummary } from '../types';
+import type { TranslationVars } from '../i18n/core';
 import { useI18n } from '../i18n';
 import { formatClock, formatDurationCompact, formatKm, formatPace } from '../lib/format';
 import { RUN_TYPES } from '../lib/runMeta';
 import type { HrZoneSlice, PeriodBar, WeeklyBar } from '../lib/stats';
+
+
+interface Vo2MaxEvolutionDatum {
+  date: string;
+  vo2max: number;
+  activityId: string;
+}
+
+interface Vo2MaxEvolutionChartProps {
+  data: Vo2MaxEvolutionDatum[];
+  height?: number;
+}
+
 
 // ── Weekly distance bars (dashboard hero) ─────────────────────────────────
 
@@ -610,6 +627,200 @@ export function PeriodBarsChart({
           />
         </BarChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+
+
+// ── VO2 max evolution chart ─────────────────────────────────────────────────
+
+interface Vo2MaxTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: Vo2MaxEvolutionDatum }>;
+  label?: string | number;
+}
+
+function Vo2MaxTooltip({ active, payload, label }: Vo2MaxTooltipProps) {
+  const { t } = useI18n();
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0]?.payload as Vo2MaxEvolutionDatum | undefined;
+  if (!item) return null;
+
+  const vo2maxValue = Number(item.vo2max) || 0;
+  const labelStr = typeof label === 'string' ? label : String(label ?? '');
+
+  const date = new Date(labelStr);
+  const locale = (typeof t === 'function' && 'locale' in t) ? (t as any).locale : 'fr-FR';
+  const formattedDate = date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+
+  return (
+    <div className="chart-tooltip chart-tooltip--compact">
+      <div className="chart-tooltip__head">
+        <span>{formattedDate}</span>
+      </div>
+      <div className="chart-tooltip__row">
+        <span className="chart-tooltip__dot" style={{ background: 'var(--coral)' }} />
+        <span>{t('VO2 max')}</span>
+        <strong>{vo2maxValue} {t('ml/kg/min')}</strong>
+      </div>
+    </div>
+  );
+}
+
+export function Vo2MaxEvolutionChart({ data, height = 200 }: Vo2MaxEvolutionChartProps) {
+  const { t } = useI18n();
+  const uid = useId().replace(/:/g, '');
+
+  const filteredData = data
+    .filter((item) => item.vo2max != null && item.vo2max > 0)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  if (filteredData.length < 2) {
+    return (
+      <div
+        className="chart-wrap"
+        style={{ height }}
+        role="img"
+        aria-label={t('Évolution du VO2 max au fil du temps')}
+      >
+        <div className="chart-empty">
+          <span className="chart-empty__picto" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+              <path d="M12 6v6l4 2" />
+            </svg>
+          </span>
+          <p>{t('Pas assez de données VO2 max pour afficher une évolution')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Transform data to use numeric x for AreaChart (like MetricChart)
+  const chartData = filteredData.map((item, index) => ({
+    x: index,
+    date: item.date,
+    vo2max: item.vo2max,
+  }));
+
+  const vo2maxValues = filteredData.map((item) => item.vo2max);
+  const minVo2Max = Math.max(30, Math.floor((Math.min(...vo2maxValues) - 2) / 5) * 5);
+  const maxVo2Max = Math.ceil((Math.max(...vo2maxValues) + 2) / 5) * 5;
+
+  const formatDate = (index: number) => {
+    const item = filteredData[index];
+    if (!item) return '';
+    const date = new Date(item.date);
+    const locale = (typeof t === 'function' && 'locale' in t) ? (t as any).locale : 'fr-FR';
+    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  };
+
+  // Compute average VO2 max for reference line
+  const avgVo2Max = Math.round(vo2maxValues.reduce((a, b) => a + b, 0) / vo2maxValues.length);
+  const latestVo2Max = vo2maxValues[vo2maxValues.length - 1];
+  const firstVo2Max = vo2maxValues[0];
+  const vo2MaxTrend = latestVo2Max - firstVo2Max;
+
+  const stats = {
+    min: Math.min(...vo2maxValues),
+    max: Math.max(...vo2maxValues),
+    avg: avgVo2Max,
+  };
+
+  return (
+    <div className="chart-wrap" style={{ height }} role="img" aria-label={t('Évolution du VO2 max au fil du temps')}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={chartData} margin={{ top: 12, right: 14, bottom: 6, left: 0 }}>
+          <defs>
+            <linearGradient id={`vo2max-area-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--coral)" stopOpacity={0.34} />
+              <stop offset="70%" stopColor="var(--coral)" stopOpacity={0.06} />
+              <stop offset="100%" stopColor="var(--coral)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 6" />
+          <XAxis
+            type="number"
+            dataKey="x"
+            domain={[0, 'dataMax']}
+            tickCount={6}
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: 'var(--muted)', fontSize: 11, fontWeight: 600 }}
+            tickFormatter={formatDate}
+            dy={8}
+            allowDecimals
+          />
+          <YAxis
+            width={56}
+            domain={[minVo2Max, maxVo2Max]}
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: 'var(--muted)', fontSize: 11, fontWeight: 600 }}
+            tickFormatter={(value) => t('{value}', { value: Math.round(value) })}
+            tickCount={5}
+          />
+          <Tooltip
+            content={<Vo2MaxTooltip />}
+            cursor={{ stroke: 'rgba(255,255,255,0.2)', strokeWidth: 1, strokeDasharray: '3 4' }}
+            animationDuration={120}
+          />
+          {Number.isFinite(avgVo2Max) && (
+            <ReferenceLine
+              y={avgVo2Max}
+              stroke="rgba(255,255,255,0.32)"
+              strokeDasharray="5 6"
+              label={{
+                value: t('Moy. {value}', { value: avgVo2Max }),
+                position: 'insideTopRight',
+                fill: '#aab4c3',
+                fontSize: 10,
+                fontWeight: 600,
+              }}
+            />
+          )}
+          <Area
+            type="monotone"
+            dataKey="vo2max"
+            stroke="var(--coral)"
+            strokeWidth={2.4}
+            fill={`url(#vo2max-area-${uid})`}
+            dot={false}
+            activeDot={{ r: 4.5, fill: 'var(--coral)', stroke: '#0c1118', strokeWidth: 2 }}
+            isAnimationActive
+            animationDuration={650}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+      {/* Stats row like MetricChart */}
+      <dl className="metric-chart__facts" style={{ marginTop: 16 }}>
+        <div>
+          <dt>{t('Moyenne')}</dt>
+          <dd style={{ color: 'var(--coral)' }}>{stats.avg} {t('ml/kg/min')}</dd>
+        </div>
+        <div>
+          <dt>{t('Valeur basse')}</dt>
+          <dd>{stats.min} {t('ml/kg/min')}</dd>
+        </div>
+        <div>
+          <dt>{t('Valeur haute')}</dt>
+          <dd>{stats.max} {t('ml/kg/min')}</dd>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: vo2MaxTrend >= 0 ? 'var(--good)' : 'var(--bad)' }}>
+          <dt style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {vo2MaxTrend >= 0 ? (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15" /></svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            )}
+            <strong style={{ fontFamily: 'var(--font-display)', fontSize: 14 }}>
+              {vo2MaxTrend >= 0 ? '+' : ''}{vo2MaxTrend} {t('ml/kg/min')}
+            </strong>
+          </dt>
+          <dd style={{ color: 'var(--muted)', fontWeight: 400 }}>{t('depuis le début')}</dd>
+        </div>
+      </dl>
     </div>
   );
 }

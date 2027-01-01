@@ -104,3 +104,14 @@ export async function fetchGarminActivities(refresh = false): Promise<Activity[]
   }
   return payload.activities.filter(isActivityLike).map(sanitizeActivity);
 }
+
+export async function fetchActivityDetail(activityId: string): Promise<Activity> {
+  const payload = await fetchJson<{ source?: string; activity?: unknown }>(`/api/activities/${encodeURIComponent(activityId)}`, 30000);
+  if (!payload || !payload.activity) {
+    throw new ApiError(tr('Activité introuvable'), 404);
+  }
+  if (!isActivityLike(payload.activity)) {
+    throw new ApiError(tr('Données d\'activité invalides'), 500);
+  }
+  return sanitizeActivity(payload.activity);
+}

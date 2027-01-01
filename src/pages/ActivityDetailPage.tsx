@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Activity as ActivityIcon,
@@ -41,6 +41,7 @@ import {
 } from '../lib/format';
 import { usePageTitle } from '../lib/usePageTitle';
 import { useApp } from '../context/AppContext';
+import { fetchActivityDetail } from '../lib/api';
 import type { Activity, WeatherCondition } from '../types';
 import { RouteMap } from '../components/RouteMap';
 import { MetricChart } from '../components/MetricChart';
@@ -221,12 +222,28 @@ export function ActivityDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { activities, favorites, toggleFavorite, notify } = useApp();
   const [pulseKey, setPulseKey] = useState(0);
+  const [detailRun, setDetailRun] = useState<Activity | null>(null);
 
   const sorted = useMemo(
     () => [...activities].sort((a, b) => b.date.localeCompare(a.date)),
     [activities],
   );
-  const run = useMemo(() => activities.find((item) => item.id === id), [activities, id]);
+  const listRun = useMemo(() => activities.find((item) => item.id === id), [activities, id]);
+  // Use detailRun if loaded, otherwise fall back to listRun
+  const run = detailRun ?? listRun;
+  
+  // Fetch full activity detail if not already loaded
+  useEffect(() => {
+    if (listRun && listRun.detailStatus === 'unfetched' && id) {
+      fetchActivityDetail(id)
+        .then((detail) => setDetailRun(detail))
+        .catch((error) => {
+          console.error('[ActivityDetailPage] Failed to fetch activity detail:', error);
+          notify(t('Impossible de charger les détails de la sortie.'), 'warning');
+        });
+    }
+  }, [id, listRun?.detailStatus, notify]);
+
   usePageTitle(run ? run.title : t('Sortie introuvable'));
 
   const index = run ? sorted.findIndex((item) => item.id === run.id) : -1;

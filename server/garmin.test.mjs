@@ -111,7 +111,7 @@ describe('getGarminConfig', () => {
     });
 
     expect(config.clientId).toBe('id');
-    expect(config.days).toBe(365);
+    expect(config.days).toBe(1095);
     expect(config.maxHr).toBe(120);
     expect(config.baseUrl).toBe('https://example.test');
     expect(config.personalBaseUrl).toBe('https://personal.example.test');
@@ -877,7 +877,7 @@ describe('Personal API HTTP flow', () => {
     ];
   });
 
-  it('exchanges the key once, lists running activities and fetches details', async () => {
+  it('exchanges the key once, lists running activities (details fetched lazily)', async () => {
     const config = getGarminConfig({
       GARMIN_PERSONAL_API_KEY: 'test-key',
       GARMIN_PERSONAL_API_BASE_URL: baseUrl,
@@ -889,22 +889,25 @@ describe('Personal API HTTP flow', () => {
 
     expect(tokenCalls).toBe(1);
     expect(listCalls).toBe(1);
-    expect(detailCalls).toBe(2);
-    expect(downloadCalls).toBe(2);
+    // Details are now fetched lazily on demand, not during initial sync
+    expect(detailCalls).toBe(0);
+    expect(downloadCalls).toBe(0);
     expect(activities.map((activity) => activity.id)).toEqual(['garmin-104', 'garmin-101']);
     expect(activities.every((activity) => activity.source === 'garmin')).toBe(true);
     expect(activities[0].type).toBe('trail');
-    expect(activities[1].streams.length).toBe(5);
-    expect(activities[1].route.length).toBe(5);
-    expect(activities[1].splits.length).toBe(6);
-    expect(activities[1].notes).toBe('');
+    // Streams, route, splits are empty until detail is fetched
+    expect(activities[1].streams).toEqual([]);
+    expect(activities[1].route).toEqual([]);
+    expect(activities[1].splits).toEqual([]);
+    expect(activities[1].detailStatus).toBe('unfetched');
+    expect(activities[1].hasDetail).toBe(true);
 
     // Second fetch reuses the cached bearer token.
     await fetchGarminActivities(config, { now });
     expect(tokenCalls).toBe(1);
     expect(listCalls).toBe(2);
-    expect(detailCalls).toBe(4);
-    expect(downloadCalls).toBe(4);
+    expect(detailCalls).toBe(0);
+    expect(downloadCalls).toBe(0);
   });
 
   it('refreshes the token and retries once after a 401', async () => {

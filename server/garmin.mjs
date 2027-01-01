@@ -84,11 +84,11 @@ export function getGarminConfig(env = process.env) {
   const baseUrl = rawBase.replace(/\/+$/, '');
   const personalBaseUrl = (env.GARMIN_PERSONAL_API_BASE_URL || DEFAULT_PERSONAL_BASE_URL).trim().replace(/\/+$/, '');
   const parsedDays = Number.parseInt(env.GARMIN_DAYS || '90', 10);
-  const days = Number.isFinite(parsedDays) ? Math.min(365, Math.max(1, parsedDays)) : 90;
+  const days = Number.isFinite(parsedDays) ? Math.min(1095, Math.max(1, parsedDays)) : 90;
   const parsedMaxHr = Number.parseInt(env.GARMIN_MAX_HR || '190', 10);
   const maxHr = Number.isFinite(parsedMaxHr) ? Math.min(230, Math.max(120, parsedMaxHr)) : 190;
   const parsedMaxActivities = Number.parseInt(env.GARMIN_MAX_ACTIVITIES || '80', 10);
-  const maxActivities = Number.isFinite(parsedMaxActivities) ? Math.min(300, Math.max(1, parsedMaxActivities)) : 80;
+  const maxActivities = Number.isFinite(parsedMaxActivities) ? Math.min(1000, Math.max(1, parsedMaxActivities)) : 80;
   const parsedDetailLimit = Number.parseInt(env.GARMIN_DETAIL_LIMIT || '40', 10);
   const detailLimit = Number.isFinite(parsedDetailLimit)
     ? Math.min(maxActivities, Math.max(0, parsedDetailLimit))
@@ -755,39 +755,65 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function personalGet(config, path, query = {}, { fetchImpl = fetch, retryDelay = sleep } = {}) {
+/**
+ * Extract retry delay from Garmin 429 response.
+ * Response body format: {"count":187,"limit":100,"retryInSeconds":33,"rateLimitMetaData":1}
+ */
+function extractRetryDelay(response) {
+  const clone = response.clone ? response.clone() : response;
+  return clone.text().catch(() => '').then((body) => {
+    try {
+      const data = JSON.parse(body);
+      if (typeof data.retryInSeconds === 'number' && data.retryInSeconds > 0) {
+        return Math.min(data.retryInSeconds, 120) * 1000;
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    const retryAfter = Number(response.headers?.get?.('retry-after'));
+    return Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 120) * 1000 : null;
+  });
+}
+
+async function personalGet(config, path, query = {}, { fetchImpl = fetch, retryDelay = sleep, maxRetries = 3 } = {}) {
   const url = new URL(`${config.personalBaseUrl}${path}`);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
   }
   let token = await getPersonalAccessToken(config, { fetchImpl });
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     const response = await fetchImpl(url, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
       signal: AbortSignal.timeout(25_000),
     });
+    
     if (response.status === 401 && attempt === 0) {
       // Token revoked or expired early: request a fresh one and retry once.
       token = await getPersonalAccessToken(config, { force: true, fetchImpl });
       continue;
     }
-    if (response.status === 429 && attempt === 0) {
-      const retryAfter = Number(response.headers?.get?.('retry-after'));
-      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 4000) : 800;
-      await retryDelay(waitMs);
+    
+    if (response.status === 429 && attempt < maxRetries) {
+      const waitMs = await extractRetryDelay(response);
+      const delay = waitMs ?? Math.min(1000 * Math.pow(2, attempt) + Math.random() * 500, 10000);
+      console.warn(`[garmin] Rate limited on ${path} (attempt ${attempt + 1}/${maxRetries + 1}), waiting ${Math.round(delay / 1000)}s`);
+      await retryDelay(delay);
       continue;
     }
+    
     if (!response.ok) {
       const body = await response.text().catch(() => '');
       const snippet = body.replace(/\s+/g, ' ').slice(0, 240);
       const message = `Garmin Personal API ${response.status} on ${path}${snippet ? ` — ${snippet}` : ''}`;
-      if ((response.status === 401 || response.status === 403) && attempt === 1) {
+      // After token refresh (attempt 0), any 401/403 is an auth error
+      if (response.status === 401 || response.status === 403) {
         throw new GarminAuthError(message, response.status);
       }
       throw new Error(message);
     }
+    
     const text = await response.text();
     if (!text) return {};
     try {
@@ -796,7 +822,7 @@ async function personalGet(config, path, query = {}, { fetchImpl = fetch, retryD
       throw new Error(`Garmin Personal API returned invalid JSON on ${path}`);
     }
   }
-  throw new Error(`Garmin Personal API request failed after token refresh on ${path}`);
+  throw new Error(`Garmin Personal API request failed after ${maxRetries + 1} attempts on ${path}`);
 }
 
 /** Download a binary resource (original activity file) from the Personal API. */
@@ -1615,6 +1641,7 @@ export async function fetchPersonalActivities(config, { now = new Date(), fetchI
 
   const summaries = [];
   for (let start = 0; start < 500; start += PERSONAL_PAGE_LIMIT) {
+    console.log(`[garmin] Fetching page ${start / PERSONAL_PAGE_LIMIT + 1}...`);
     const page = await personalGet(
       config,
       '/activitylist-service/activities/search/activities',
@@ -1622,6 +1649,7 @@ export async function fetchPersonalActivities(config, { now = new Date(), fetchI
       { fetchImpl, retryDelay },
     );
     const items = Array.isArray(page) ? page : [];
+    console.log(`[garmin] Page ${start / PERSONAL_PAGE_LIMIT + 1}: ${items.length} items`);
     summaries.push(...items);
     if (items.length < PERSONAL_PAGE_LIMIT) break;
     const oldestTime = personalStartMs(items[items.length - 1]);
@@ -1638,61 +1666,84 @@ export async function fetchPersonalActivities(config, { now = new Date(), fetchI
     .filter((item, index, list) => list.findIndex((other) => other?.activityId === item?.activityId) === index);
 
   const selected = running.slice(0, config.maxActivities);
-  const detailsById = new Map();
-  const fitById = new Map();
-  const detailTargets = selected.slice(0, config.detailLimit);
-  let cursor = 0;
-  let fitWarningShown = false;
 
-  const workers = Array.from({ length: Math.min(PERSONAL_DETAIL_CONCURRENCY, detailTargets.length) }, async () => {
-    while (cursor < detailTargets.length) {
-      const item = detailTargets[cursor];
-      cursor += 1;
-      const id = item?.activityId;
-      if (id == null) continue;
-      const encodedId = encodeURIComponent(String(id));
-      try {
-        // The Personal API exposes the activity summary at this path (there is
-        // no `/details` endpoint); it enriches the list item with split and
-        // summary fields.
-        const payload = await personalGet(
-          config,
-          `/activity-service/activity/${encodedId}`,
-          {},
-          { fetchImpl, retryDelay },
-        );
-        detailsById.set(String(id), payload);
-      } catch (error) {
-        console.warn(`[garmin] Résumé détaillé indisponible pour l’activité ${id} : ${error.message}`);
-      }
-      try {
-        // The original activity file (ZIP containing a FIT file) provides the
-        // GPS track and sensor streams (HR, pace, elevation, cadence).
-        const zip = await personalGetBuffer(config, `/download-service/files/activity/${encodedId}`, { fetchImpl });
-        const fit = parseFitFromZip(zip);
-        if (fit && fit.samples.length > 1) fitById.set(String(id), fit);
-      } catch (error) {
-        // Streams are a bonus: keep the activity with summary data only.
-        if (!fitWarningShown) {
-          fitWarningShown = true;
-          console.warn(`[garmin] Fichier FIT indisponible pour l’activité ${id} : ${error.message}`);
-        }
-      }
-    }
-  });
-  await Promise.all(workers);
-
+  // Return summaries only with a flag indicating if detail is available
+  // Details are fetched lazily when viewing a specific activity
   return selected
-    .map((summary) =>
-      normalizePersonalActivity(
-        summary,
-        detailsById.get(String(summary.activityId)) ?? null,
-        config,
-        fitById.get(String(summary.activityId)) ?? null,
-      ),
-    )
+    .map((summary) => {
+      const normalized = normalizePersonalActivity(summary, null, config, null);
+      if (!normalized) return null;
+      return {
+        ...normalized,
+        hasDetail: true,
+        detailStatus: 'unfetched',
+      };
+    })
     .filter(Boolean)
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Fetch detailed data (streams, splits, HR zones, FIT) for a single activity. */
+export async function fetchPersonalActivityDetail(config, activityId, { fetchImpl = fetch, retryDelay = sleep } = {}) {
+  const encodedId = encodeURIComponent(String(activityId));
+  let detailPayload = null;
+  let fitData = null;
+
+  try {
+    detailPayload = await personalGet(
+      config,
+      `/activity-service/activity/${encodedId}`,
+      {},
+      { fetchImpl, retryDelay },
+    );
+  } catch (error) {
+    console.warn(`[garmin] Résumé détaillé indisponible pour l’activité ${activityId} : ${error.message}`);
+  }
+
+  try {
+    const zip = await personalGetBuffer(config, `/download-service/files/activity/${encodedId}`, { fetchImpl });
+    const fit = parseFitFromZip(zip);
+    if (fit && fit.samples.length > 1) fitData = fit;
+  } catch (error) {
+    console.warn(`[garmin] Fichier FIT indisponible pour l’activité ${activityId} : ${error.message}`);
+  }
+
+  return { detailPayload, fitData };
+}
+
+/** Fetch raw activity summaries from Personal API (without normalization). */
+export async function fetchPersonalSummaries(config, { now = new Date(), fetchImpl = fetch, retryDelay } = {}) {
+  const nowMs = now.getTime();
+  const cutoffMs = nowMs - config.days * 86400 * 1000;
+  const query = {
+    startDate: formatDateParam(new Date(cutoffMs - 2 * 86400 * 1000)),
+    endDate: formatDateParam(new Date(nowMs + 2 * 86400 * 1000)),
+  };
+
+  const summaries = [];
+  for (let start = 0; start < 500; start += PERSONAL_PAGE_LIMIT) {
+    const page = await personalGet(
+      config,
+      '/activitylist-service/activities/search/activities',
+      { ...query, start, limit: PERSONAL_PAGE_LIMIT },
+      { fetchImpl, retryDelay },
+    );
+    const items = Array.isArray(page) ? page : [];
+    summaries.push(...items);
+    if (items.length < PERSONAL_PAGE_LIMIT) break;
+    const oldestTime = personalStartMs(items[items.length - 1]);
+    if (oldestTime != null && oldestTime < cutoffMs) break;
+  }
+
+  return summaries
+    .filter((item) => isPersonalRunningActivity(item))
+    .filter((item) => {
+      const ms = personalStartMs(item);
+      return ms == null || ms >= cutoffMs;
+    })
+    .sort((a, b) => (personalStartMs(b) ?? 0) - (personalStartMs(a) ?? 0))
+    .filter((item, index, list) => list.findIndex((other) => other?.activityId === item?.activityId) === index)
+    .slice(0, config.maxActivities);
 }
 
 /** Fetch running activities (and detailed samples when available) from Garmin. */

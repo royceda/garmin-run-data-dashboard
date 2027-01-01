@@ -82,6 +82,10 @@ export interface Activity {
   /** Max HR used as the 100 % reference when computing hrZones. */
   hrMaxReference?: number;
   source: DataSource;
+  /** Whether detail (streams, route, splits) has been fetched */
+  detailStatus?: 'unfetched' | 'fetched';
+  /** Whether detail is available to fetch */
+  hasDetail?: boolean;
 }
 
 export interface PlanSession {
