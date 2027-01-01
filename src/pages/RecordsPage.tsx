@@ -174,30 +174,17 @@ function RecordCard({ record }: RecordCardProps) {
             <span className="record-scale__marker" style={{ left: `${marker}%` }} />
           </div>
           <div className="record-scale__labels" aria-hidden="true">
-            {[0.1, 1, 10, 50, 100].map((p) => (
+            {[0.1, 1, 2, 3, 5, 10, 20, 30, 50, 100].map((p) => (
               <span
                 key={p}
                 style={{ left: `${scalePosition(p)}%` }}
+                className={p === 0.1 || p === 1 || p === 10 || p === 50 || p === 100 ? 'major' : 'minor'}
               >
                 {t('Top {percent}', { percent: formatPercent(p, p < 1 ? 1 : 0) })}
               </span>
             ))}
           </div>
         </div>
-
-        <p className="record-world__line">
-          <TrendingUp size={15} aria-hidden="true" />
-          <span>
-            {t('Vous courez plus vite que')}{' '}
-            <strong>
-              {formatPercent(
-                world.fasterThanPercent,
-                Number.isInteger(world.fasterThanPercent) ? 0 : 1,
-              )}
-            </strong>{' '}
-            {t('des coureurs mondiaux.')}
-          </span>
-        </p>
 
         {world.nextTier ? (
           <p className="record-world__next">

@@ -3,7 +3,18 @@
    ───────────────────────────────────────────────────────────── */
 
 .records-head {
-  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.records-head__health {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  width: 100%;
+  margin-bottom: 8px;
 }
 
 .records-head__actions {
@@ -11,6 +22,8 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  width: 100%;
+  justify-content: flex-end;
 }
 
 /* ── Summary banner ────────────────────────────────────────── */
@@ -242,8 +255,8 @@
 .record-card {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  padding: 22px 22px 20px;
+  gap: 16px;
+  padding: 22px 22px 24px;
   overflow: hidden;
   background:
     linear-gradient(180deg, var(--tier-soft, transparent) 0%, transparent 46%),
@@ -418,9 +431,9 @@
 .record-world {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 2px;
-  padding-top: 15px;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 18px;
   border-top: 1px solid var(--border);
 }
 
@@ -458,8 +471,9 @@
 }
 
 .record-scale {
+  position: relative;
   padding-top: 8px;
-  padding-bottom: 2px;
+  padding-bottom: 28px;
 }
 
 .record-scale__track {
@@ -518,37 +532,31 @@
   top: 0;
 }
 
-.record-world__line {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-soft);
+.record-scale__labels span.major {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--muted);
 }
 
-.record-world__line svg {
-  margin-top: 2px;
-  color: var(--tier-color, var(--lime));
-  flex-shrink: 0;
-}
-
-.record-world__line strong {
-  color: var(--text);
-  font-weight: 800;
+.record-scale__labels span.minor {
+  font-size: 8.5px;
+  font-weight: 500;
+  color: var(--faint);
+  opacity: 0.7;
 }
 
 .record-world__next {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
-  padding: 9px 11px;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.032);
   border: 1px solid var(--border);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--muted);
+  margin-top: 16px;
 }
 
 .record-world__next svg {
@@ -759,8 +767,13 @@
     align-items: flex-start;
   }
 
+  .records-head__health {
+    grid-template-columns: 1fr;
+  }
+
   .records-head__actions {
     width: 100%;
+    justify-content: flex-start;
   }
 
   .records-summary {

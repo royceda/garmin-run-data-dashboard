@@ -40,6 +40,24 @@
   margin-left: 4px;
 }
 
+.calendar-head__range-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 184, 77, 0.1);
+  border: 1px solid rgba(255, 184, 77, 0.25);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.calendar-head__range-hint svg {
+  flex-shrink: 0;
+}
+
 .calendar-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 352px;

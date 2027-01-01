@@ -147,6 +147,21 @@ export function CalendarPage() {
   const weekGoalPercent =
     goalKm > 0 ? Math.min(100, Math.round((selectedWeek.distanceKm / goalKm) * 100)) : 0;
 
+  // Data range indicator
+  const activityDates = useMemo(() =>
+    activities.map((a) => parseDate(a.date)).filter((d): d is Date => d instanceof Date),
+    [activities]
+  );
+  const dataRange = useMemo(() => {
+    if (activityDates.length === 0) return null;
+    const sorted = [...activityDates].sort((a, b) => a.getTime() - b.getTime());
+    return { earliest: sorted[0], latest: sorted[sorted.length - 1] };
+  }, [activityDates]);
+
+  const isMonthInDataRange = dataRange
+    ? monthDate >= startOfMonth(dataRange.earliest) && monthDate <= startOfMonth(dataRange.latest)
+    : true;
+
   const goToMonth = (offset: number) => {
     setMonthDate((current) => addMonthsClamped(current, offset));
   };
@@ -233,6 +248,24 @@ export function CalendarPage() {
             {t('Aujourd’hui')}
           </button>
         </div>
+
+        {dataRange && !isMonthInDataRange && (
+          <div className="calendar-head__range-hint card" role="status" aria-live="polite">
+            <CalendarDays size={14} aria-hidden="true" />
+            <span>
+              {t('Ce mois est en dehors de la période disponible.')}
+              {' '}
+              <strong>
+                {t('Données du {start} au {end}', {
+                  start: formatMonthYear(dataRange.earliest),
+                  end: formatMonthYear(dataRange.latest),
+                })}
+              </strong>
+              {' '}
+              {t('Synchronisez Garmin pour tenter de récupérer plus d\'historique.')}
+            </span>
+          </div>
+        )}
       </header>
 
       <div className="calendar-layout">
